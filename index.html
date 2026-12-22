@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who gets the water?</title>
+<meta name="claude:search" content="A phone-friendly classroom game where each player splits a fixed amount of water between homes, farms, industry and nature in Jordan's Amman–Zarqa basin. Coupled sliders move together, a drought-year toggle and an over-pumping slider change the total, and cards show litres per person, harvest, industry output, river flow and aquifer decline. Similar to a water allocation simulator or trade-off calculator.">
+<style>
+  :root{
+    --navy:#01466D; --blue:#1B6CBD; --mid:#3779B5; --orange:#EF7E1E; --ink:#0F2A3D;
+    --muted:#5B6675; --line:#D5DCE4; --tint:#EAF2F8; --bg:#F6F8FB; --card:#FFFFFF;
+    --good:#1E7F4F; --warn:#B7791F; --bad:#C0392B;
+    --homes:#1B6CBD; --farms:#2E8B57; --industry:#7A5AA6; --nature:#0E8C8C;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Calibri,"Segoe UI",Roboto,Arial,sans-serif;-webkit-text-size-adjust:100%}
+  header{background:var(--navy);color:#fff;padding:16px 16px 14px}
+  header h1{margin:0;font-size:22px;line-height:1.2}
+  header p{margin:6px 0 0;font-size:14px;opacity:.9;line-height:1.35}
+  main{max-width:760px;margin:0 auto;padding:12px 12px 40px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+  .card h2{font-size:17px;margin:0 0 10px;color:var(--navy)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;width:100%}
+  .seg button{flex:1;border:0;background:#fff;padding:10px 6px;font-size:15px;color:var(--ink);cursor:pointer}
+  .seg button.on{background:var(--navy);color:#fff;font-weight:700}
+  .budget{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px;font-size:15px}
+  .budget b{font-size:22px;color:var(--navy)}
+  .stack{display:flex;height:16px;border-radius:8px;overflow:hidden;background:#E9EEF3;margin-top:8px}
+  .stack span{display:block;height:100%;transition:width .15s}
+  .stack span + span{border-left:2px solid #fff}
+  .slider{margin:14px 0 6px}
+  .slider .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .slider .name{font-weight:700;font-size:16px;display:flex;align-items:center;gap:8px}
+  .dot{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none}
+  .slider .val{font-variant-numeric:tabular-nums;font-size:16px;font-weight:700;color:var(--navy);white-space:nowrap}
+  .slider .sub{font-size:13px;color:var(--muted);margin-top:2px}
+  input[type=range]{width:100%;height:34px;margin:4px 0 0;accent-color:var(--navy)}
+  label.lock{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:4px;white-space:nowrap}
+  .presets{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .presets button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 4px;font-size:14px;color:var(--navy);cursor:pointer}
+  .presets button:active{background:var(--tint)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:420px){.grid{grid-template-columns:1fr}}
+  .kpi{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff}
+  .kpi .k{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .kpi .v{font-size:26px;font-weight:800;color:var(--navy);margin-top:2px;font-variant-numeric:tabular-nums}
+  .kpi .u{font-size:14px;font-weight:600;color:var(--muted)}
+  .kpi .meter{height:8px;border-radius:5px;background:#E9EEF3;margin-top:8px;overflow:hidden}
+  .kpi .meter i{display:block;height:100%;border-radius:5px}
+  .kpi .s{font-size:14px;margin-top:8px;line-height:1.35}
+  .tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;margin-right:4px}
+  .t-good{background:#E3F4EA;color:var(--good)} .t-warn{background:#FBF0DC;color:var(--warn)} .t-bad{background:#F9E1DE;color:var(--bad)}
+  .summary{font-size:15px;line-height:1.5}
+  .note{font-size:12.5px;color:var(--muted);line-height:1.45}
+  details summary{cursor:pointer;color:var(--navy);font-weight:700;font-size:15px}
+  .live{position:sticky;bottom:0;z-index:5;background:rgba(1,70,109,.97);color:#fff;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:8px;border-radius:14px 14px 0 0;margin:0 -12px -40px;box-shadow:0 -4px 14px rgba(0,0,0,.15)}
+  .live div{text-align:center;line-height:1.1}
+  .live b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+  .live span{font-size:11px;opacity:.85}
+  .live .bad b{color:#FFB4A9} .live .warn b{color:#FFD58A} .live .good b{color:#A8E6C1}
+  footer{text-align:center;font-size:12px;color:var(--muted);padding:10px}
+  button.reset{border:0;background:none;color:var(--blue);font-size:14px;text-decoration:underline;cursor:pointer;padding:4px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Who gets the water?</h1>
+  <p id="lede">You manage the Amman–Zarqa basin. Split this year's water between homes, farms, industry and nature. Move one slider and the others adjust, because the total is fixed.</p>
+</header>
+<main>
+
+  <section class="card" aria-labelledby="h-year">
+    <h2 id="h-year">1 · What kind of year is it?</h2>
+    <div class="seg" role="group" aria-label="Year type">
+      <button id="y-normal" type="button">Normal year</button>
+      <button id="y-drought" type="button" class="on">Drought year</button>
+    </div>
+    <div class="slider" style="margin-top:14px">
+      <div class="top">
+        <div class="name"><span class="dot" style="background:var(--orange)"></span>Extra groundwater pumping</div>
+        <div class="val" id="pump-val">0 MCM</div>
+      </div>
+      <div class="sub">Pump beyond the aquifer's safe yield to add water now, at a cost to the future.</div>
+      <input type="range" id="pump" min="0" max="90" step="1" value="0" aria-label="Extra groundwater pumping in million cubic metres">
+    </div>
+    <div class="budget"><span>Water to share this year</span><b id="total">0 MCM</b></div>
+    <div class="stack" id="stack" aria-hidden="true"></div>
+    <div class="note" id="idle" style="margin-top:6px;color:#B7791F;font-weight:700"></div>
+    <div class="note" style="margin-top:6px">MCM = million cubic metres. 1 MCM fills about 400 Olympic swimming pools.</div>
+  </section>
+
+  <section class="card" aria-labelledby="h-split">
+    <h2 id="h-split">2 · Split the water</h2>
+    <div id="sliders"></div>
+    <div class="row" style="justify-content:space-between;margin-top:6px">
+      <span class="note">Tick "Lock" to stop a sector from moving.</span>
+      <button class="reset" type="button" id="reset">Reset</button>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-try">
+    <h2 id="h-try">Try a strategy</h2>
+    <div class="presets">
+      <button type="button" data-preset="homes">Homes first</button>
+      <button type="button" data-preset="farms">Farms first</button>
+      <button type="button" data-preset="industry">Industry first</button>
+      <button type="button" data-preset="nature">Nature first</button>
+      <button type="button" data-preset="equal">Equal split</button>
+      <button type="button" data-preset="needs">By need</button>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-res">
+    <h2 id="h-res">3 · What happens?</h2>
+    <div class="grid" id="kpis"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-sum">
+    <h2 id="h-sum">Your choice in one line</h2>
+    <p class="summary" id="summary"></p>
+    <p class="note">Be ready to explain why you chose this split.</p>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>How this model works</summary>
+      <div class="note" id="method" style="margin-top:8px"></div>
+    </details>
+  </section>
+  <div class="live" id="live" aria-live="polite"></div>
+</main>
+<footer>Classroom teaching model for the Water Sustainability session, 29 December 2026. Numbers are rounded and simplified; this is not an official allocation.</footer>
+
+<script>
+/* ------------------------------------------------------------------ CONFIG
+   Rounded teaching numbers for the Amman–Zarqa basin. See "How this model works". */
+const CFG = {
+  population: 6.0,            // million people in Amman + Zarqa (DoS: ~4.6 M + ~1.6 M, 2022)
+  nrw: 0.41,                  // share lost before the tap: national non-revenue water, Aug 2026
+  reuseFactor: 0.40,          // treated wastewater (As-Samra) returned to farms per m3 sent to homes
+  normalTotal: 330,           // MCM of fresh water in a normal year (Disi, Zai, desalination, wells at safe yield, runoff)
+  droughtTotal: 282,          // MCM in a drought year (less canal water and runoff)
+  pumpMax: 90,                // MCM of extra pumping (2023 abstraction ~181 vs safe yield 87.5)
+  dropPerMCM: 0.012,          // m/yr of extra water-table fall per MCM over-pumped (~1.1 m/yr at ~90 MCM)
+  sectors: [
+    {id:"homes",    name:"Homes",    color:"var(--homes)",    need:300, min:40, desc:"About 6 million people in Amman and Zarqa"},
+    {id:"farms",    name:"Farms",    color:"var(--farms)",    need:90,  min:0,  desc:"Highland farms and Jordan Valley irrigation (plus reused wastewater)"},
+    {id:"industry", name:"Industry", color:"var(--industry)", need:20,  min:0,  desc:"Factories, refinery, power plants"},
+    {id:"nature",   name:"Nature",   color:"var(--nature)",   need:20,  min:0,  desc:"Fresh water left for springs, the Zarqa River and wetlands"}
+  ],
+  farmValue: 0.85,            // JD of output per m3, Jordan Valley agriculture (FAO 2022)
+  industryValue: 45           // JD per m3, illustrative (economy-wide average ~35 USD/m3, SDG 6.4.1)
+};
+
+/* ------------------------------------------------------------------ STATE */
+const S = { year:"drought", pump:0, alloc:{}, locked:{} };
+const $ = id => document.getElementById(id);
+const fmt = (x,d=0) => Number(x).toLocaleString("en-US",{maximumFractionDigits:d,minimumFractionDigits:d});
+
+function total(){ return (S.year==="drought"?CFG.droughtTotal:CFG.normalTotal) + S.pump; }
+
+function byNeed(T){
+  const needSum = CFG.sectors.reduce((a,s)=>a+s.need,0);
+  const out = {}; CFG.sectors.forEach(s=> out[s.id] = T*s.need/needSum); return out;
+}
+
+function normalise(T, keep){
+  // force the allocation to sum to T by adjusting unlocked sectors other than `keep`
+  // freed water goes first to sectors with unmet needs; water is taken in proportion to what each holds
+  const ids = CFG.sectors.map(s=>s.id);
+  const need = Object.fromEntries(CFG.sectors.map(s=>[s.id,s.need]));
+  const mins = Object.fromEntries(CFG.sectors.map(s=>[s.id,s.min]));
+  let pool = ids.filter(i=> i!==keep && !S.locked[i]);
+  if (!pool.length) pool = ids.filter(i=> i!==keep);
+  for (let pass=0; pass<8; pass++){
+    const sum = ids.reduce((a,i)=>a+S.alloc[i],0);
+    let diff = T - sum; if (Math.abs(diff) < 1e-7) return;
+    let w;
+    if (diff > 0){
+      w = pool.map(i => Math.max(0, need[i]-S.alloc[i]));
+      if (w.reduce((x,y)=>x+y,0) < 1e-9) w = pool.map(i => need[i]);
+      const room = pool.map((i,k)=> w[k]>0 && need[i]>S.alloc[i] ? need[i]-S.alloc[i] : Infinity);
+      const W = w.reduce((x,y)=>x+y,0);
+      pool.forEach((i,k)=>{ S.alloc[i] += Math.min(diff*w[k]/W, room[k]); });
+    } else {
+      w = pool.map(i => Math.max(0, S.alloc[i]-mins[i]));
+      const W = w.reduce((x,y)=>x+y,0); if (W < 1e-9) break;
+      pool.forEach((i,k)=>{ S.alloc[i] = Math.max(mins[i], S.alloc[i] + diff*w[k]/W); });
+    }
+  }
+  const sum = ids.reduce((a,i)=>a+S.alloc[i],0);
+  if (Math.abs(T-sum) > 1e-6 && keep) S.alloc[keep] += T-sum;
+}
+
+function setSector(id, v){
+  const T = total();
+  const s = CFG.sectors.find(x=>x.id===id);
+  const lockedSum = CFG.sectors.filter(x=>x.id!==id && S.locked[x.id]).reduce((a,x)=>a+S.alloc[x.id],0);
+  const othersMin = CFG.sectors.filter(x=>x.id!==id && !S.locked[x.id]).reduce((a,x)=>a+x.min,0);
+  v = Math.max(s.min, Math.min(v, T - lockedSum - othersMin));
+  S.alloc[id] = v;
+  normalise(T, id);
+  render();
+}
+
+function rescale(){
+  const T = total();
+  const sum = CFG.sectors.reduce((a,s)=>a+S.alloc[s.id],0);
+  CFG.sectors.forEach(s=> S.alloc[s.id] = Math.max(s.min, S.alloc[s.id]*T/sum));
+  normalise(T, null);
+}
+
+function preset(kind){
+  const T = total(); CFG.sectors.forEach(s=>S.locked[s.id]=false);
+  if (kind==="equal"){ CFG.sectors.forEach(s=> S.alloc[s.id] = T/CFG.sectors.length); }
+  else if (kind==="needs"){ S.alloc = byNeed(T); }
+  else {
+    // give the chosen sector its full need (or all water), share the rest by need
+    const s = CFG.sectors.find(x=>x.id===kind);
+    const first = Math.min(s.need*1.0, T - CFG.sectors.filter(x=>x.id!==kind).reduce((a,x)=>a+x.min,0));
+    const rest = T - first; const others = CFG.sectors.filter(x=>x.id!==kind);
+    const ns = others.reduce((a,x)=>a+x.need,0);
+    S.alloc[kind] = first; others.forEach(x=> S.alloc[x.id] = rest*x.need/ns);
+    normalise(T, kind);
+  }
+  render();
+}
+
+/* ------------------------------------------------------------------ OUTCOMES */
+function outcomes(){
+  const a = S.alloc, P = CFG.population*1e6;
+  const need = Object.fromEntries(CFG.sectors.map(s=>[s.id,s.need]));
+  const lpcd = a.homes*(1-CFG.nrw)*1e9/(P*365);              // litres per person per day at the tap
+  const reuse = a.homes*CFG.reuseFactor;                       // MCM of treated wastewater reaching farms
+  const farmNeed = need.farms + need.homes*CFG.reuseFactor;    // fresh + reused water farms need
+  const farmWater = a.farms + reuse;
+  const fr = farmWater/farmNeed;
+  const farmProd = 100*Math.pow(Math.min(fr,1),0.8);           // farms cope a little with shortage (fewer thirsty crops)
+  const ir = a.industry/need.industry;
+  const indOut = 100*Math.min(ir,1);
+  const natPct = 100*a.nature/need.nature;
+  const value = Math.min(farmWater,farmNeed)*CFG.farmValue + Math.min(a.industry,need.industry)*CFG.industryValue; // million JD
+  const drop = S.pump*CFG.dropPerMCM;
+  const idle = Math.max(0,a.farms+reuse-farmNeed) + Math.max(0,a.industry-need.industry); // water given beyond need
+  return {lpcd, reuse, farmWater, farmNeed, farmProd, indOut, natPct, value, drop, idle};
+}
+
+function status(v, bands){ // bands: [[threshold, cls, text], ...] ascending
+  let out = bands[0]; for (const b of bands) if (v >= b[0]) out = b; return out;
+}
+
+function kpi(title, value, unit, pct, st, text){
+  const col = st[1]==="t-good"?"var(--good)":st[1]==="t-warn"?"var(--warn)":"var(--bad)";
+  return `<div class="kpi"><div class="k">${title}</div>
+    <div class="v">${value} <span class="u">${unit}</span></div>
+    <div class="meter"><i style="width:${Math.max(3,Math.min(100,pct))}%;background:${col}"></i></div>
+    <div class="s"><span class="tag ${st[1]}">${st[2]}</span>${text}</div></div>`;
+}
+
+/* ------------------------------------------------------------------ RENDER */
+function buildSliders(){
+  $("sliders").innerHTML = CFG.sectors.map(s=>`
+    <div class="slider">
+      <div class="top">
+        <div class="name"><span class="dot" style="background:${s.color}"></span>${s.name}</div>
+        <div class="row" style="gap:10px">
+          <div class="val" id="v-${s.id}"></div>
+          <label class="lock"><input type="checkbox" id="l-${s.id}">Lock</label>
+        </div>
+      </div>
+      <div class="sub">${s.desc} · needs about ${s.need} MCM</div>
+      <input type="range" id="r-${s.id}" min="0" max="500" step="1" aria-label="${s.name} allocation in million cubic metres">
+    </div>`).join("");
+  CFG.sectors.forEach(s=>{
+    $("r-"+s.id).addEventListener("input", e=> setSector(s.id, +e.target.value));
+    $("l-"+s.id).addEventListener("change", e=> { S.locked[s.id] = e.target.checked; });
+  });
+}
+
+function render(){
+  const T = total();
+  $("total").textContent = fmt(T) + " MCM";
+  $("pump-val").textContent = fmt(S.pump) + " MCM";
+  $("y-normal").classList.toggle("on", S.year==="normal");
+  $("y-drought").classList.toggle("on", S.year==="drought");
+  $("stack").innerHTML = CFG.sectors.map(s=>`<span style="width:${100*S.alloc[s.id]/T}%;background:${s.color}"></span>`).join("");
+  CFG.sectors.forEach(s=>{
+    const r = $("r-"+s.id); r.max = Math.ceil(T); r.value = Math.round(S.alloc[s.id]);
+    const share = 100*S.alloc[s.id]/T;
+    $("v-"+s.id).textContent = `${fmt(S.alloc[s.id])} MCM · ${fmt(share)}%`;
+    $("l-"+s.id).checked = !!S.locked[s.id];
+  });
+  const o = outcomes();
+  const hs = status(o.lpcd, [[0,"t-bad","Emergency"],[50,"t-warn","Rationing"],[80,"t-warn","Tight"],[100,"t-good","Comfortable"]]);
+  const fs = status(o.farmProd, [[0,"t-bad","Crop losses"],[60,"t-warn","Reduced harvest"],[90,"t-good","Good harvest"]]);
+  const is = status(o.indOut, [[0,"t-bad","Plants shut"],[60,"t-warn","Cutting shifts"],[95,"t-good","Running fully"]]);
+  const ns = status(o.natPct, [[0,"t-bad","Drying up"],[50,"t-warn","Stressed"],[90,"t-good","Healthy"]]);
+  const as = status(-o.drop, [[-999,"t-bad","Falling fast"],[-0.6,"t-warn","Falling"],[-0.001,"t-good","Stable"]]);
+  $("kpis").innerHTML = [
+    kpi("Homes: water per person", fmt(o.lpcd), "L/day", o.lpcd, hs,
+        o.lpcd<50 ? " Below the WHO 50 L/day level. Hygiene suffers and disease risk rises." :
+        o.lpcd<80 ? " Water arrives once a week; families buy expensive tanker water." :
+        o.lpcd<100 ? " Enough to live, but supply is still rationed." : " Around the WHO 100 L/day optimal level."),
+    kpi("Farms: harvest", fmt(o.farmProd), "% of normal", o.farmProd, fs,
+        ` Farms get ${fmt(o.farmWater)} MCM, including ${fmt(o.reuse)} MCM of treated wastewater from homes. A smaller harvest means more food imports.`),
+    kpi("Industry: output", fmt(o.indOut), "% of normal", o.indOut, is,
+        " Industry creates the most value per drop and many jobs, but it needs a steady supply."),
+    kpi("Nature: river and springs", fmt(o.natPct), "% of minimum flow", Math.min(100,o.natPct), ns,
+        o.natPct<50 ? " Springs dry up and the river carries little but treated wastewater." : " River life and wetlands hold on."),
+    kpi("Value created", fmt(o.value), "million JD", Math.min(100,o.value/12), status(o.value,[[0,"t-bad","Big losses"],[700,"t-warn","Some losses"],[1000,"t-good","Economy steady"]]),
+        " From farms (about 0.85 JD per m³) and industry (tens of JD per m³). Homes are counted as a right, not as income."),
+    kpi("Aquifer under Amman–Zarqa", S.pump? "−"+fmt(o.drop,1) : "0", "m extra per year", S.pump? 100-Math.min(100,o.drop*80) : 100, as,
+        S.pump? ` You are pumping ${fmt(S.pump)} MCM beyond the safe yield. Wells get deeper, saltier and costlier every year.` : " No borrowing from future years.")
+  ].join("");
+  const over = [];
+  if (o.farmWater > o.farmNeed + 0.5) over.push(`${fmt(o.farmWater-o.farmNeed)} MCM to farms`);
+  if (S.alloc.industry > CFG.sectors[2].need + 0.5) over.push(`${fmt(S.alloc.industry-CFG.sectors[2].need)} MCM to industry`);
+  $("idle").textContent = over.length ? "⚠ More than they can use: " + over.join(" and ") + ". That water is wasted." : "";
+  const cls = st => st[1]==="t-good"?"good":st[1]==="t-warn"?"warn":"bad";
+  $("live").innerHTML = `<div class="${cls(hs)}"><b>${fmt(o.lpcd)} L</b><span>per person/day</span></div>`+
+    `<div class="${cls(fs)}"><b>${fmt(o.farmProd)}%</b><span>harvest</span></div>`+
+    `<div class="${cls(is)}"><b>${fmt(o.indOut)}%</b><span>industry</span></div>`+
+    `<div class="${cls(ns)}"><b>${fmt(o.natPct)}%</b><span>nature flow</span></div>`;
+  const parts = CFG.sectors.map(s=>`${s.name} ${fmt(100*S.alloc[s.id]/T)}%`).join(" · ");
+  $("summary").innerHTML = `<b>${S.year==="drought"?"Drought":"Normal"} year${S.pump?`, +${fmt(S.pump)} MCM pumped`:""}:</b> ${parts}. ` +
+    `Homes get <b>${fmt(o.lpcd)} L/day</b> per person, farms <b>${fmt(o.farmProd)}%</b> of a normal harvest, ` +
+    `industry <b>${fmt(o.indOut)}%</b>, nature <b>${fmt(o.natPct)}%</b> of its minimum flow.`;
+}
+
+function method(){
+  $("method").innerHTML = `
+  <p><b>Water to share:</b> about ${CFG.normalTotal} MCM of fresh water in a normal year and ${CFG.droughtTotal} MCM in a drought year (Disi, the King Abdullah Canal via Zai, Zara–Ma'in desalination, wells at their safe yield, and local runoff), plus any extra pumping you choose.</p>
+  <p><b>Homes:</b> ${Math.round(CFG.nrw*100)}% of the water sent to homes is lost before the tap (leaks, illegal connections, meter errors: Jordan's national figure in 2026). The rest is shared by ${CFG.population} million people. WHO levels: 50 L/day intermediate, 100 L/day optimal.</p>
+  <p><b>Reuse:</b> for every 100 m³ sent to homes, about ${Math.round(CFG.reuseFactor*100)} m³ comes back from the As-Samra treatment plant, flows down the Zarqa River to King Talal Dam, and irrigates Jordan Valley farms. Giving homes more also helps farms.</p>
+  <p><b>Farms, industry, nature:</b> each has a need. Below it, output falls. Farms lose harvest a little more slowly (they can drop thirsty crops). There is no official minimum flow for the Zarqa River; ${CFG.sectors[3].need} MCM is an assumption for this game.</p>
+  <p><b>Extra pumping:</b> the basin's safe yield is about 87.5 MCM a year, but about 181 MCM was pumped in 2023, and water tables fall about 1 m a year. Here each extra MCM lowers the water table a little more.</p>
+  <p>Numbers are rounded for teaching. They are not official allocations.</p>`;
+}
+
+/* ------------------------------------------------------------------ INIT */
+function init(saved){
+  buildSliders(); method();
+  if (saved && saved.alloc){ Object.assign(S, saved); $("pump").value = S.pump; } else { S.alloc = byNeed(total()); }
+  $("pump").max = CFG.pumpMax;
+  $("pump").addEventListener("input", e=>{ S.pump = +e.target.value; rescale(); render(); });
+  $("y-normal").addEventListener("click", ()=>{ S.year="normal"; rescale(); render(); });
+  $("y-drought").addEventListener("click", ()=>{ S.year="drought"; rescale(); render(); });
+  $("reset").addEventListener("click", ()=>{ S.year="drought"; S.pump=0; $("pump").value=0; S.locked={}; S.alloc=byNeed(total()); render(); });
+  document.querySelectorAll("[data-preset]").forEach(b=> b.addEventListener("click", ()=> preset(b.dataset.preset)));
+  render();
+  window.claude?.hot?.snapshot?.(()=>JSON.parse(JSON.stringify(S)));
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(init) : init(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
